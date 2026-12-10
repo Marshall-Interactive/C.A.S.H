@@ -11,9 +11,11 @@ import { showWrapped, maybeShowWrapped } from './wrapped.js';
 import * as Remind from './reminders.js';
 import { statementHtml, statementCsv } from './statement.js';
 import * as Sync from './sync.js';
+import * as Food from './food/views.js';
 
 const actions = {
   ...Sheets.actions,
+  ...Food.actions,
   ...Flows.actions,
   closeSheet: () => closeSheet(),
   prevPeriod: () => { view.period = shiftPeriod(view.period, -1); render(); },
@@ -107,6 +109,7 @@ const actions = {
 
 const forms = {
   ...Sheets.forms,
+  ...Food.forms,
   ...Flows.forms,
   settings: d => {
     const s = S.settings();
@@ -171,6 +174,7 @@ const forms = {
 };
 
 const changes = {
+  ...Food.changes,
   // Look at money by calendar month or by pay fortnight (each phone chooses its own).
   periodKind: el => {
     if (el.value === 'fortnight' && !payAnchor()) {
@@ -239,7 +243,7 @@ function render() {
   const main = $('#view');
   const scroll = window.scrollY;
   main.innerHTML = r === 'activity' ? V.activity() : r === 'plan' ? V.plan(sub || view.planTab)
-    : r === 'savings' ? V.savings() : r === 'settings' ? V.settingsView() : V.home();
+    : r === 'savings' ? V.savings() : r === 'settings' ? V.settingsView() : r === 'food' ? Food.foodView() : V.home();
   window.scrollTo(0, scroll);
   countUp(main);
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === r));
@@ -322,6 +326,7 @@ async function openShared() {
 const firstRun = !S.load();
 if (firstRun) S.setState(S.blankState());
 applyTheme();
+Food.setRender(() => render());
 buildNav();
 resetPeriod();
 S.subscribe(render);

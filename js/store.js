@@ -1,6 +1,7 @@
 // All household data lives in one state object, saved to this device.
 // Every record carries an id, updatedAt and a soft-delete flag so that
 // two phones can later be merged record-by-record (see README: Family sync).
+import { ensureFood } from './food/seed.js';
 
 const KEY = 'cash.v1';
 const listeners = new Set();
@@ -135,6 +136,7 @@ function migrate(s) {
   s.accounts ||= [];
   s.groups ||= defaultGroups();
   ensureColours(s.settings);
+  ensureFood(s);
   return s;
 }
 

@@ -12,6 +12,7 @@ A family money app for tracking spending, bills, wages, savings, your offset acc
 | **Plan → Bills** | Every regular bill with its due date, payment method and whose account it comes from. Tick a bill to mark it paid (this adds it to your spending). Shows monthly and yearly totals |
 | **Plan → Wages** | Each wage (fortnightly by default), Family Tax Benefit or other regular income, with expected paydays and a tick for when it arrives |
 | **Savings** | **Accounts**: the Offset account (balance, change since the last update, and the home-loan interest it's saving you each month) and Credit Card (amount owed, limit, what's available). Each update records who made it and keeps a history. Below that, savings pots with goals and target dates |
+| **Food** | Our two-week dinner plan (**Plan**), that week's shopping list added up across recipes and grouped by aisle with ticks (**Shopping**), and the recipe bank (**Recipes**). Each recipe shows its time, an estimated cost, an **Actual cost** box for each night it's cooked, a note for the kids, the ingredients, and the method with each step's amounts in grey. Recipes can be added, pasted from a website, edited and deleted; nights can be swapped, set to leftovers or cleared. Week and fortnight totals compare estimated with actual. |
 | **＋ button** | Add an expense, scan a receipt, read a banking screenshot, import a bank CSV, add money in, or add a bill |
 
 ### Ways to get payments in
@@ -117,6 +118,10 @@ js/categorise.js        auto-categorising rules for Australian shops and billers
 js/charts.js            donut + bar charts
 js/demo.js              demo household
 js/sync.js              family sync with Supabase (push, pull, live updates)
+js/food/views.js        Food tab: plan, shopping list, recipes, recipe editor
+js/food/data.js         Food maths: costs, leftovers, merged shopping list, reading pasted recipes
+js/food/recipes.js      the starter recipes and first fortnight's plan
+js/food/seed.js         puts the starter recipes in the first time
 js/config.js            your Supabase project URL + public key
 supabase/setup.sql      one-off database setup to paste into Supabase
 sw.js                   offline support + Android share target

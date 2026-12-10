@@ -5,11 +5,12 @@
 import * as S from './store.js';
 import { loadScript } from './util.js';
 import { CONFIG } from './config.js';
+import { FOOD_COLLS } from './food/seed.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
-const COLLS = ['categories', 'groups', 'transactions', 'bills', 'incomes', 'pots', 'accounts'];
+const COLLS = ['categories', 'groups', 'transactions', 'bills', 'incomes', 'pots', 'accounts', ...FOOD_COLLS];
 // Settings shared by the household; theme and "who uses this phone" stay per device.
-const SHARED = ['householdName', 'members', 'memberColors', 'currency', 'locale', 'monthStartDay', 'payAnchor', 'noSpendCats'];
+const SHARED = ['householdName', 'members', 'memberColors', 'currency', 'locale', 'monthStartDay', 'payAnchor', 'noSpendCats', 'foodStart'];
 const LS = 'cash.sync';
 
 let sb = null, channel = null, timer = null, busy = false, again = false;
@@ -149,6 +150,7 @@ export async function syncNow() {
   setStatus('syncing');
   try {
     await client();
+    if (!conf().foodSynced) await firstFoodSync();
     await push();
     await pull();
     saveConf({ lastSync: Date.now() });
@@ -181,6 +183,35 @@ export function changedRows(st, since) {
     rows.push({ coll: 'rules', id: 'main', data: st.rules, updated_at: st.rulesUpdatedAt, deleted: false });
   }
   return rows;
+}
+
+// The first sync after the Food tab arrives on a phone: send all of its food
+// records (the starter recipes are older than the last push, so a normal push
+// would skip them), and fetch any the older version of C.A.S.H skipped over.
+async function firstFoodSync() {
+  const { householdId } = conf();
+  const st = S.getState();
+  const rows = FOOD_COLLS.flatMap(coll => (st[coll] || []).map(x =>
+    ({ coll, id: x.id, data: x, updated_at: x.updatedAt || 1, deleted: !!x.deleted })));
+  for (let i = 0; i < rows.length; i += 300) {
+    const { error } = await sb.rpc('push_records', { hh: householdId, rows: rows.slice(i, i + 300) });
+    if (error) throw error;
+  }
+  let from = 0, changed = false;
+  for (;;) {
+    const { data, error } = await sb.from('records').select('coll,id,data,updated_at,deleted')
+      .eq('household_id', householdId).in('coll', [...FOOD_COLLS, 'settings']).order('server_ts').range(from, from + 999);
+    if (error) throw error;
+    for (const r of data) {
+      if (r.coll === 'settings') {
+        if (r.data?.foodStart && r.data.foodStart !== st.settings.foodStart) { st.settings.foodStart = r.data.foodStart; changed = true; }
+      } else if (apply(st, r)) changed = true;
+    }
+    if (data.length < 1000) break;
+    from += 1000;
+  }
+  saveConf({ foodSynced: true });
+  if (changed) S.save();
 }
 
 async function push() {

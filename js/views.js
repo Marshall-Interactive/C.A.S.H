@@ -11,13 +11,14 @@ import { remindersOn, canNotify } from './reminders.js';
 import { cardLines, cardSheetHtml } from './card.js';
 import * as Off from './offset.js';
 
-export const TITLES = { home: 'Home', activity: 'Activity', plan: 'Plan', savings: 'Savings', settings: 'Settings' };
+export const TITLES = { home: 'Home', activity: 'Activity', plan: 'Plan', savings: 'Savings', food: 'Food', settings: 'Settings' };
 
 export const NAV = [
   ['home', 'Home', 'home'],
   ['activity', 'Activity', 'list'],
   ['plan', 'Plan', 'plan'],
   ['savings', 'Savings', 'target'],
+  ['food', 'Food', 'food'],
 ];
 
 export function topbar(route) {
