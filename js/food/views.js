@@ -2,8 +2,9 @@
 // Routes: #food, #food/shop, #food/recipes, #food/recipe/<id>[/<night>]
 import * as S from '../store.js';
 import * as F from './data.js';
-import { $, esc, money } from '../util.js';
+import { $, $$, esc, money, todayISO, fmtDate } from '../util.js';
 import { openSheet, closeSheet, sheetHead, toast } from '../ui.js';
+import { ocr, parseReceipt } from '../flows.js';
 
 let rerender = () => {};
 export const setRender = fn => { rerender = fn; };
@@ -73,8 +74,9 @@ function planView() {
       <div class="stat"><small>Estimated</small><b>${money(c.est)}</b><small>${c.meals} cooking night${c.meals === 1 ? '' : 's'}</small></div>
       <div class="stat"><small>Actual</small><b>${c.entered ? money(c.actual) : '—'}</b><small>${c.entered} of ${c.meals} entered</small></div>
       ${c.entered ? `<div class="stat"><small>vs estimate</small><b class="${diff > 0 ? 'neg' : 'pos'}">${money(diff, { sign: true })}</b><small>for those meals</small></div>` : ''}
+      ${F.shops().length ? `<div class="stat"><small>At the shops</small><b>${money(F.shopTotal(w))}</b><small>${F.shops(w).length} receipt${F.shops(w).length === 1 ? '' : 's'} this week</small></div>` : ''}
     </div>
-    <p class="fd-fort"><span>Fortnight: estimated <b>${money(c1.est + c2.est)}</b>${c1.entered + c2.entered ? ` · actual so far <b>${money(c1.actual + c2.actual)}</b>` : ''}</span>
+    <p class="fd-fort"><span>Fortnight: estimated <b>${money(c1.est + c2.est)}</b>${c1.entered + c2.entered ? ` · actual so far <b>${money(c1.actual + c2.actual)}</b>` : ''}${F.shops().length ? ` · at the shops <b>${money(F.shopTotal())}</b>` : ''}</span>
       <button class="btn sm ghost" data-action="foodDates">Dates…</button></p>
   </section>
   <ul class="fd-days">${rows}</ul>
@@ -104,7 +106,7 @@ function addToPlanSheet(id) {
 }
 function datesSheet() {
   const hist = S.getState().foodHistory.filter(h => !h.deleted).sort((a, b) => b.id.localeCompare(a.id)).map(h =>
-    `<li><span>From ${F.fmtDate(new Date(h.id + 'T00:00'))}</span><span>Est ${money(h.est)}${h.entered ? ` · actual ${money(h.actual)}` : ''}</span></li>`).join('');
+    `<li><span>From ${F.fmtDate(new Date(h.id + 'T00:00'))}</span><span>Est ${money(h.est)}${h.entered ? ` · actual ${money(h.actual)}` : ''}${h.shops ? ` · shops ${money(h.shops)}` : ''}</span></li>`).join('');
   openSheet(`${sheetHead('Fortnight dates')}
     <div class="form"><label class="field"><span>The fortnight starts on</span><input type="date" value="${F.start()}" data-change="foodStart"></label>
     <p class="muted small">Any day works, e.g. the day you do the big shop. Changing it moves the whole plan to those dates, on both phones.</p>
@@ -139,15 +141,20 @@ function shopView() {
       : `<h3 class="section-title">${label}</h3>${body}`;
   }).join('');
   const cooks = F.slots().filter(s => s.week === w && s.kind === 'cook' && F.recipe(s.recipeId));
+  const rc = F.shops(w), spent = F.shopTotal(w);
   return `${weekSeg()}
   <section class="card fd-shophead">
     <div><b>${left.length} of ${buy.length}</b> things left to get</div>
     <div class="muted">About <b>${money(leftCost)}</b> left of ${money(total)}</div>
     <div class="btn-row"><button class="btn sm" data-action="foodHide">${ui.hide ? 'Show ticked' : 'Hide ticked'}</button>
     <button class="btn sm" data-action="foodUntick">Untick all</button></div>
+    <div class="fd-spent"><span>Spent at the shops <b>${money(spent)}</b>${rc.length ? `<small>${rc.length} receipt${rc.length === 1 ? '' : 's'}${total ? ` · ${spent > total ? `${money(spent - total)} over` : `${money(total - spent)} under`} the list’s estimate` : ''}</small>` : '<small>Add your Woolies or Coles receipt after the shop</small>'}</span>
+      <button class="btn sm primary" data-action="foodReceipt">📷 Receipt</button></div>
   </section>
   <form class="fd-addx" data-form="foodExtra"><input name="t" placeholder="Add something, e.g. Milk 2L $3.50" autocomplete="off"><button class="btn primary">Add</button></form>
   ${cooks.length ? groups : '<p class="empty">Nothing planned to cook this week. Pick dinners on the Plan tab and their ingredients appear here.</p>'}
+  ${rc.length ? `<h3 class="section-title">Receipts this week</h3><ul class="card list fd-rcpts">${rc.map(x => `<li><button data-action="foodShopEdit" data-id="${x.id}">
+    <span><b>${esc(x.shop)}</b><small>${esc(fmtDate(x.date))}</small></span><span class="fd-price">${money(+x.total)}</span></button></li>`).join('')}</ul>` : ''}
   <p class="fd-hint">For: ${cooks.map(s => `${F.dayName(s.week, s.day)} ${esc(F.recipe(s.recipeId).name)}`).join(' · ') || '—'}. Leftover nights need nothing new. Prices are rough Coles/Woolies estimates.</p>`;
 }
 
@@ -275,6 +282,52 @@ function saveRecipe(form) {
   go('#food/recipe/' + rec.id);
 }
 
+// ---------- shopping receipts ----------
+// The photo is read on the phone with C.A.S.H's receipt reader. Only the shop,
+// date and total are kept, in the Food tab's own list: never a C.A.S.H payment,
+// so the weekly bank CSV doesn't count the shop twice.
+function receiptSheet() {
+  openSheet(`${sheetHead('Add a shopping receipt', 'Woolies, Coles or anywhere: the total is read for you')}
+  <div class="scan-pick" id="fd-scan">
+    <label class="btn primary big">📷 Take a photo<input type="file" accept="image/*" capture="environment" hidden data-food-file></label>
+    <label class="btn big">Choose from gallery<input type="file" accept="image/*" hidden data-food-file></label>
+    <button class="btn ghost" data-action="foodShopManual">Type the total in instead</button>
+    <p class="hint">Tip: lay the receipt flat in good light, with the total in the photo.</p>
+    <p class="hint">🔒 Read on this phone. The photo isn’t kept or uploaded; only the shop, date and total are saved.</p>
+  </div>`, { onMount: sh => $$('[data-food-file]', sh).forEach(inp => inp.addEventListener('change', () => inp.files[0] && readReceipt(inp.files[0]))) });
+}
+async function readReceipt(file) {
+  const body = $('#fd-scan');
+  if (!body) return;
+  body.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Your receipt" class="scan-preview">
+    <div class="progress"><i id="fd-prog"></i></div><p class="hint" id="fd-status">Getting the reader ready… (the first time needs internet)</p>`;
+  try {
+    const text = await ocr(file, p => {
+      const bar = $('#fd-prog'); if (bar) bar.style.width = Math.round(p * 100) + '%';
+      const st = $('#fd-status'); if (st && p > 0.15) st.textContent = `Reading… ${Math.round(p * 100)}%`;
+    });
+    const r = parseReceipt(text);
+    shopForm({ shop: r.merchant, date: r.date, total: r.total }, text);
+  } catch (e) {
+    console.error(e);
+    body.innerHTML = `<p class="notice">Sorry, couldn’t read that photo. ${esc(e.message || '')}</p>
+      <button class="btn block" data-action="foodShopManual">Type the total in instead</button>`;
+  }
+}
+function shopForm(v, text = '') {
+  const wk = v.week || F.weekOfDate(v.date);
+  openSheet(`${sheetHead(v.id ? 'Edit receipt' : text ? 'Check the receipt' : 'Add a shopping receipt', text ? 'Fix anything that was misread, then save' : '')}
+  <form class="form" data-form="foodShop" data-id="${esc(v.id || '')}">
+    <div class="row2"><label class="field"><span>Shop</span><input name="shop" value="${esc(v.shop || '')}" placeholder="e.g. Woolworths" required></label>
+      <label class="field"><span>Date</span><input type="date" name="date" value="${esc(v.date)}" required></label></div>
+    <label class="field"><span>Total paid</span><input name="total" inputmode="decimal" value="${v.total ? (+v.total).toFixed(2) : ''}" placeholder="0.00" required></label>
+    <div class="field"><span>Counts towards</span><div class="seg">${[1, 2].map(w => `<label><input type="radio" name="week" value="${w}" ${w === wk ? 'checked' : ''}><span>Week ${w} · ${esc(F.weekLabel(w))}</span></label>`).join('')}</div></div>
+    <p class="muted small">Food tab only: this isn’t added to C.A.S.H’s spending, so your bank CSV won’t count it twice.</p>
+    ${text ? `<details><summary class="muted small">What the reader saw</summary><pre class="ocr">${esc(text)}</pre></details>` : ''}
+    <div class="btn-row">${v.id ? `<button type="button" class="btn danger" data-action="foodShopDelete" data-id="${esc(v.id)}">Delete</button>` : ''}<button class="btn primary">Save receipt</button></div>
+  </form>`);
+}
+
 // ---------- taps, forms and changes (merged into C.A.S.H's own handlers) ----------
 const night = el => [+el.dataset.w, +el.dataset.d];
 export const actions = {
@@ -317,6 +370,13 @@ export const actions = {
     toast(`Sorted: ${ing.length} ingredient lines, ${steps.length} steps. Check them over.`);
   },
   foodDates: () => datesSheet(),
+  foodReceipt: () => receiptSheet(),
+  foodShopManual: () => shopForm({ date: todayISO(), week: week() }),
+  foodShopEdit: el => { const x = F.shops().find(s => s.id === el.dataset.id); if (x) shopForm(x); },
+  foodShopDelete: el => {
+    if (!confirm('Delete this receipt?')) return;
+    F.deleteShop(el.dataset.id); closeSheet(); toast('Receipt deleted');
+  },
   foodNext: el => {
     F.startNextFortnight(el.dataset.keep === '1');
     ui.week = 1; sessionStorage.setItem('cash.foodWeek', 1);
@@ -330,6 +390,13 @@ export const forms = {
     document.querySelector('.fd-addx input')?.focus();
   },
   foodRecipe: (d, f) => saveRecipe(f),
+  foodShop: (d, f) => {
+    const total = Math.round(parseFloat(String(d.total).replace(/[^0-9.]/g, '')) * 100) / 100;
+    if (!(total > 0)) return toast('Put in the total paid');
+    F.saveShop({ ...(f.dataset.id ? { id: f.dataset.id } : {}), shop: d.shop.trim() || 'Groceries', date: d.date, total, week: +d.week || 1 });
+    closeSheet();
+    toast(`Saved: ${money(total)} at ${d.shop.trim() || 'the shops'}`);
+  },
 };
 export const changes = {
   foodWeek: el => { ui.week = +el.value; sessionStorage.setItem('cash.foodWeek', ui.week); rerender(); },

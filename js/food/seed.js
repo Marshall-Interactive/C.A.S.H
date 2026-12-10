@@ -3,7 +3,8 @@
 // starter recipes change. Called from the store's migrate step on every load.
 import { SEED_RECIPES, SEED_PLAN, SEED_START, SEED_TS, SEED_VERSION, SEED_V2_TS } from './recipes.js';
 
-export const FOOD_COLLS = ['foodRecipes', 'foodPlan', 'foodTicks', 'foodExtras', 'foodHistory'];
+// foodShops: shopping receipts, kept apart from C.A.S.H's payments so bank CSVs never double up.
+export const FOOD_COLLS = ['foodRecipes', 'foodPlan', 'foodTicks', 'foodExtras', 'foodHistory', 'foodShops'];
 
 export function ensureFood(s) {
   if (!s.foodRecipes) {

@@ -12,7 +12,7 @@ const COLLS = ['categories', 'groups', 'transactions', 'bills', 'incomes', 'pots
 // Settings shared by the household; theme and "who uses this phone" stay per device.
 const SHARED = ['householdName', 'members', 'memberColors', 'currency', 'locale', 'monthStartDay', 'payAnchor', 'noSpendCats', 'foodStart'];
 const LS = 'cash.sync';
-const FOOD_SYNC = 2; // bump with the food starter-recipe version so every phone re-sends its food once
+const FOOD_SYNC = 3; // bump with the food starter-recipe version so every phone re-sends its food once
 
 let sb = null, channel = null, timer = null, busy = false, again = false;
 export const status = { state: 'off', message: '', email: '' };

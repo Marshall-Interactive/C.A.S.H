@@ -37,7 +37,7 @@ async function prepareImage(file) {
   return c;
 }
 
-async function ocr(file, onProgress) {
+export async function ocr(file, onProgress) {
   await loadScript(TESSERACT);
   const canvas = await prepareImage(file);
   const worker = await window.Tesseract.createWorker('eng', 1, {

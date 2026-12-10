@@ -264,6 +264,27 @@ function splitCost(raw) {
   return { text: String(raw).replace(/\$\s?\d+(?:\.\d{1,2})?/, '').replace(/\s+/g, ' ').trim(), cost: m ? +m[1] : null };
 }
 
+// ---------- shopping receipts (Food tab only, never C.A.S.H payments) ----------
+export const shops = week => st().foodShops
+  .filter(x => !x.deleted && x.start === start() && (week == null || x.week === week))
+  .sort((a, b) => a.date.localeCompare(b.date));
+export const shopTotal = week => shops(week).reduce((t, x) => t + (+x.total || 0), 0);
+// A shop done before the fortnight starts (stocking up for week 1) counts to week 1.
+export function weekOfDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.round((new Date(y, m - 1, d) - dayDate(1, 0)) / 864e5) < 7 ? 1 : 2;
+}
+export function saveShop(rec) {
+  const list = st().foodShops, old = rec.id && list.find(x => x.id === rec.id);
+  if (old) stamp(Object.assign(old, rec));
+  else list.push(stamp({ ...rec, id: uid(), start: start() }));
+  save();
+}
+export function deleteShop(id) {
+  const x = st().foodShops.find(s => s.id === id);
+  if (x) { stamp(Object.assign(x, { deleted: true })); save(); }
+}
+
 // ---------- new fortnight ----------
 // The start date is a household setting, shared with the other phone.
 export function setStart(iso) {
@@ -272,7 +293,7 @@ export function setStart(iso) {
 }
 export function startNextFortnight(keepMeals) {
   const c1 = weekCosts(1), c2 = weekCosts(2);
-  st().foodHistory.push(stamp({ id: start(), est: c1.est + c2.est, actual: c1.actual + c2.actual, entered: c1.entered + c2.entered, meals: c1.meals + c2.meals }));
+  st().foodHistory.push(stamp({ id: start(), est: c1.est + c2.est, actual: c1.actual + c2.actual, entered: c1.entered + c2.entered, meals: c1.meals + c2.meals, shops: shopTotal() }));
   const d = dayDate(1, 14);
   setStart(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   slots().forEach(s => stamp(Object.assign(s, keepMeals ? { actual: null } : { kind: 'none', recipeId: null, actual: null })));
