@@ -28,6 +28,11 @@ export function deleteRecipe(id) {
 // ---------- the fortnight ----------
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// The fortnight can start on any day, so a night's name comes from its real date.
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WD_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const dayName = (week, day) => WD[dayDate(week, day).getDay()];
+export const dayNameLong = (week, day) => WD_LONG[dayDate(week, day).getDay()];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const start = () => st().settings.foodStart;
 export function dayDate(week, day) {

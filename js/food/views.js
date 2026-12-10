@@ -29,7 +29,7 @@ const makes = r => {
   const d = r.dinners || 1, l = r.lunches ?? 0;
   return `${d} dinner${d > 1 ? 's' : ''}${l ? ` + ${l} lunch${l > 1 ? 'es' : ''}` : ''}`;
 };
-const nightName = (w, d) => `${F.DAYS[d]} ${F.dayDate(w, d).getDate()}`;
+const nightName = (w, d) => `${F.dayName(w, d)} ${F.dayDate(w, d).getDate()}`;
 const weekSeg = () => `<div class="seg fd-weeks">${[1, 2].map(w =>
   `<label><input type="radio" name="foodWeek" value="${w}" data-change="foodWeek" ${week() === w ? 'checked' : ''}><span>Week ${w} · ${esc(F.weekLabel(w))}</span></label>`).join('')}</div>`;
 
@@ -63,9 +63,9 @@ function planView() {
         <small>${(r.dinners || 1) > 1 ? `<span class="badge fd-badge">Makes ${r.dinners} dinners</span> ` : ''}${F.lunchTomorrow(s) ? '<span class="fd-lunch">Lunch tomorrow ✓</span>' : 'No lunch leftovers'}</small></a>`;
     }
     return `<li class="fd-day ${isToday ? 'today' : ''}">
-      <div class="fd-date"><b>${F.DAYS[d]}</b><span>${dt.getDate()}</span>${isToday ? '<em>Today</em>' : ''}</div>
+      <div class="fd-date"><b>${F.dayName(w, d)}</b><span>${dt.getDate()}</span>${isToday ? '<em>Today</em>' : ''}</div>
       ${body}
-      <button class="fd-more" data-action="foodDay" data-w="${w}" data-d="${d}" aria-label="Change ${F.DAYS_LONG[d]}">⋯</button></li>`;
+      <button class="fd-more" data-action="foodDay" data-w="${w}" data-d="${d}" aria-label="Change ${F.dayNameLong(w, d)}">⋯</button></li>`;
   }).join('');
   return `${weekSeg()}
   <section class="card fd-totals">
@@ -87,7 +87,7 @@ function dayMenu(w, d) {
   if (r) opts.push(`<button class="btn" data-action="foodGo" data-to="food/recipe/${r.id}${s.kind === 'cook' ? '/' + s.id : ''}">📖 Open ${esc(r.name)}</button>`);
   if (pr && !(s.kind === 'left' && s.recipeId === pr.id)) opts.push(`<button class="btn" data-action="foodSetLeft" data-w="${w}" data-d="${d}" data-id="${pr.id}">♻️ Leftovers from ${esc(pr.name)}</button>`);
   if (s.kind !== 'none') opts.push(`<button class="btn" data-action="foodClear" data-w="${w}" data-d="${d}">🚫 Nothing planned (eat out, takeaway…)</button>`);
-  openSheet(`${sheetHead(`${F.DAYS_LONG[d]} ${F.fmtDate(F.dayDate(w, d))}`)}
+  openSheet(`${sheetHead(`${F.dayNameLong(w, d)} ${F.fmtDate(F.dayDate(w, d))}`)}
     ${opts.length ? `<div class="btn-col">${opts.join('')}</div>` : ''}
     <h3 class="section-title">Cook something</h3>${recipePicker(w, d)}`);
 }
@@ -106,8 +106,8 @@ function datesSheet() {
   const hist = S.getState().foodHistory.filter(h => !h.deleted).sort((a, b) => b.id.localeCompare(a.id)).map(h =>
     `<li><span>From ${F.fmtDate(new Date(h.id + 'T00:00'))}</span><span>Est ${money(h.est)}${h.entered ? ` · actual ${money(h.actual)}` : ''}</span></li>`).join('');
   openSheet(`${sheetHead('Fortnight dates')}
-    <div class="form"><label class="field"><span>Week 1 starts on (a Monday)</span><input type="date" value="${F.start()}" data-change="foodStart"></label>
-    <p class="muted small">Changing it moves the whole plan to those dates, on both phones.</p>
+    <div class="form"><label class="field"><span>The fortnight starts on</span><input type="date" value="${F.start()}" data-change="foodStart"></label>
+    <p class="muted small">Any day works, e.g. the day you do the big shop. Changing it moves the whole plan to those dates, on both phones.</p>
     <div class="btn-col"><button class="btn primary" data-action="foodNext" data-keep="1">Start the next fortnight, same dinners</button>
     <button class="btn" data-action="foodNext" data-keep="0">Start the next fortnight, clear the plan</button></div>
     <p class="muted small">Starting the next fortnight saves this one's costs below and starts the shopping ticks fresh.</p>
@@ -148,7 +148,7 @@ function shopView() {
   </section>
   <form class="fd-addx" data-form="foodExtra"><input name="t" placeholder="Add something, e.g. Milk 2L $3.50" autocomplete="off"><button class="btn primary">Add</button></form>
   ${cooks.length ? groups : '<p class="empty">Nothing planned to cook this week. Pick dinners on the Plan tab and their ingredients appear here.</p>'}
-  <p class="fd-hint">For: ${cooks.map(s => `${F.DAYS[s.day]} ${esc(F.recipe(s.recipeId).name)}`).join(' · ') || '—'}. Leftover nights need nothing new. Prices are rough Coles/Woolies estimates.</p>`;
+  <p class="fd-hint">For: ${cooks.map(s => `${F.dayName(s.week, s.day)} ${esc(F.recipe(s.recipeId).name)}`).join(' · ') || '—'}. Leftover nights need nothing new. Prices are rough Coles/Woolies estimates.</p>`;
 }
 
 // ---------- Recipes ----------
@@ -285,7 +285,7 @@ export const actions = {
     const [w, d] = night(el);
     const filled = F.planCook(w, d, el.dataset.id);
     closeSheet();
-    toast(`${F.recipe(el.dataset.id).name} on ${nightName(w, d)}${filled.length ? `; ${filled.map(s => F.DAYS[s.day]).join(', ')} set to leftovers` : ''}`);
+    toast(`${F.recipe(el.dataset.id).name} on ${nightName(w, d)}${filled.length ? `; ${filled.map(s => F.dayName(s.week, s.day)).join(', ')} set to leftovers` : ''}`);
   },
   foodSetLeft: el => { F.planLeftovers(...night(el), el.dataset.id); closeSheet(); },
   foodClear: el => { F.clearNight(...night(el)); closeSheet(); },
@@ -429,7 +429,7 @@ function place() {
 function dateAt(row, idx) {
   if (idx > 6) return;
   const box = row.querySelector('.fd-date');
-  const html = `<b>${F.DAYS[idx]}</b><span>${F.dayDate(drag.w, idx).getDate()}</span>`;
+  const html = `<b>${F.dayName(drag.w, idx)}</b><span>${F.dayDate(drag.w, idx).getDate()}</span>`;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
 function onMove(e) {
@@ -469,7 +469,7 @@ function onDrop(e) {
   const name = !rn || first.kind === 'none' ? 'The empty night' : first.kind === 'left' ? `Leftover ${rn}` : rn;
   const at = F.moveNights(d.a, d.b, to);
   const s = F.slots()[at];
-  toast(`${name} moved to ${F.DAYS[s.day]} ${F.dayDate(s.week, s.day).getDate()}${len > 1 ? ', leftovers and all' : ''}`);
+  toast(`${name} moved to ${F.dayName(s.week, s.day)} ${F.dayDate(s.week, s.day).getDate()}${len > 1 ? ', leftovers and all' : ''}`);
 }
 
 // While dragging, the finger moves the night, not the page; and a long press
