@@ -94,6 +94,31 @@ export function clearNight(week, day) {
   stamp(Object.assign(slot(week, day), { kind: 'none', recipeId: null, actual: null }));
   save();
 }
+// The nights that move together when one is dragged: a cooking night takes its
+// leftover nights with it; a leftovers or empty night moves on its own.
+export function blockOf(i) {
+  const all = slots();
+  let b = i;
+  if (all[i].kind === 'cook') while (all[b + 1]?.kind === 'left' && all[b + 1].recipeId === all[i].recipeId) b++;
+  return [i, b];
+}
+// Move nights a..b so they start at the night that is `to` places along once
+// they're taken out; everything in between shuffles up or down to fill the gap.
+// Returns the fortnight position the moved nights landed on.
+export function moveNights(a, b, to) {
+  const all = slots(), seq = all.map(s => ({ kind: s.kind, recipeId: s.recipeId, actual: s.actual }));
+  const block = seq.slice(a, b + 1), rest = [...seq.slice(0, a), ...seq.slice(b + 1)];
+  let p = Math.max(0, Math.min(to, rest.length));
+  // never land between a cooking night and its leftovers: go after them instead
+  while (p > 0 && p < rest.length && rest[p].kind === 'left' && rest[p].recipeId && rest[p - 1].kind !== 'none' && rest[p - 1].recipeId === rest[p].recipeId) p++;
+  rest.splice(p, 0, ...block);
+  all.forEach((s, i) => {
+    const n = rest[i];
+    if (s.kind !== n.kind || s.recipeId !== n.recipeId || s.actual !== n.actual) stamp(Object.assign(s, n));
+  });
+  save();
+  return p;
+}
 export const plannedNights = id => slots().filter(s => s.recipeId === id && s.kind === 'cook');
 
 // ---------- costs ----------

@@ -54,11 +54,11 @@ function planView() {
     if (!r || s.kind === 'none') {
       body = `<button class="fd-main" data-action="foodDay" data-w="${w}" data-d="${d}">${special}<b class="fd-nm empty">Nothing planned</b><small>Tap to pick a dinner</small></button>`;
     } else if (s.kind === 'left') {
-      body = `<a class="fd-main" href="#food/recipe/${r.id}">${special}<b class="fd-nm left">♻️ Leftovers: ${esc(r.name)}</b>
+      body = `<a class="fd-main" draggable="false" href="#food/recipe/${r.id}">${special}<b class="fd-nm left">♻️ Leftovers: ${esc(r.name)}</b>
         <small>Reheat · nothing to buy${F.lunchTomorrow(s) ? ' · <span class="fd-lunch">lunch tomorrow ✓</span>' : ''}</small></a>`;
     } else {
       const act = s.actual != null && s.actual !== '' ? `Actual ${money(+s.actual)}` : 'Actual —';
-      body = `<a class="fd-main" href="#food/recipe/${r.id}/${s.id}">${special}<b class="fd-nm">${esc(r.emoji || '🍽️')} ${esc(r.name)}</b>
+      body = `<a class="fd-main" draggable="false" href="#food/recipe/${r.id}/${s.id}">${special}<b class="fd-nm">${esc(r.emoji || '🍽️')} ${esc(r.name)}</b>
         <small>${fmtTime(r)} · Est ${money(F.estCost(r))} · ${act}</small>
         <small>${(r.dinners || 1) > 1 ? `<span class="badge fd-badge">Makes ${r.dinners} dinners</span> ` : ''}${F.lunchTomorrow(s) ? '<span class="fd-lunch">Lunch tomorrow ✓</span>' : 'No lunch leftovers'}</small></a>`;
     }
@@ -78,7 +78,7 @@ function planView() {
       <button class="btn sm ghost" data-action="foodDates">Dates…</button></p>
   </section>
   <ul class="fd-days">${rows}</ul>
-  <p class="fd-hint">Tap a dinner for its recipe, or ⋯ to change the night. Put in what a meal really cost on its recipe page.</p>`;
+  <p class="fd-hint">Tap a dinner for its recipe, or ⋯ to change the night. Tap and hold a dinner, then drag it to move it to another night. Put in what a meal really cost on its recipe page.</p>`;
 }
 function dayMenu(w, d) {
   const s = F.slot(w, d), r = F.recipe(s.recipeId), all = F.slots(), idx = (w - 1) * 7 + d;
@@ -360,3 +360,120 @@ document.addEventListener('paste', e => {
   liveEstimate();
   toast('Sorted the method into its own box');
 });
+
+// ---------- tap, hold and drag a night to another day ----------
+// Hold a night for a moment and it lifts; drag it up or down and the nights in
+// between slide over to make room; let go and they all shuffle along. A cooking
+// night brings its leftover nights with it. The list scrolls by itself near the
+// top or bottom of the screen.
+const HOLD_MS = 400;
+let drag = null, swallowClick = false;
+export const dragging = () => !!drag;
+
+document.addEventListener('pointerdown', e => {
+  const row = e.target.closest('.fd-days .fd-day');
+  if (!row || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+  const stop = () => {
+    clearTimeout(timer);
+    document.removeEventListener('pointermove', early);
+    document.removeEventListener('pointerup', stop);
+    document.removeEventListener('pointercancel', stop);
+  };
+  const early = ev => { if (ev.pointerId === pid && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) stop(); };
+  const timer = setTimeout(() => { stop(); lift(row, sy, pid); }, HOLD_MS);
+  document.addEventListener('pointermove', early);
+  document.addEventListener('pointerup', stop);
+  document.addEventListener('pointercancel', stop);
+});
+
+function lift(row, clientY, pid) {
+  if (!row.isConnected) return;
+  const list = row.parentElement, rows = [...list.children], w = week(), base = (w - 1) * 7;
+  const [a, b] = F.blockOf(base + rows.indexOf(row));
+  const moving = rows.filter((_, k) => base + k >= a && base + k <= b);
+  const others = rows.filter(r => !moving.includes(r));
+  const sy = window.scrollY;
+  const geo = new Map(rows.map(r => { const g = r.getBoundingClientRect(); return [r, { top: g.top + sy, h: g.height }]; }));
+  const gap = rows.length > 1 ? geo.get(rows[1]).top - geo.get(rows[0]).top - geo.get(rows[0]).h : 8;
+  const top = geo.get(moving[0]).top, last = geo.get(moving[moving.length - 1]);
+  drag = {
+    pid, list, rows, moving, others, geo, a, b, base, w,
+    top, h: last.top + last.h - top, step: last.top + last.h - top + gap,
+    startY: clientY + sy, lastY: clientY, k: others.filter(o => geo.get(o).top < top).length,
+  };
+  moving.forEach(r => r.classList.add('fd-lifted'));
+  list.classList.add('fd-sorting');
+  navigator.vibrate?.(20);
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onDrop);
+  document.addEventListener('pointercancel', onCancel);
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function place() {
+  const d = drag, dy = d.lastY + window.scrollY - d.startY;
+  d.moving.forEach(r => { r.style.transform = `translateY(${dy}px)`; });
+  const centre = d.top + dy + d.h / 2;
+  d.k = d.others.filter(o => { const g = d.geo.get(o); return g.top + g.h / 2 < centre; }).length;
+  d.others.forEach((o, i) => {
+    const above = d.geo.get(o).top < d.top;
+    const shift = above && i >= d.k ? d.step : !above && i < d.k ? -d.step : 0;
+    o.style.transform = shift ? `translateY(${shift}px)` : '';
+    dateAt(o, i < d.k ? i : i + d.moving.length);
+  });
+  d.moving.forEach((m, j) => dateAt(m, d.k + j));
+}
+// The days stay where they are while the dinners slide: relabel each card with
+// the date of the spot it's sliding into (the redraw after letting go does it properly).
+function dateAt(row, idx) {
+  if (idx > 6) return;
+  const box = row.querySelector('.fd-date');
+  const html = `<b>${F.DAYS[idx]}</b><span>${F.dayDate(drag.w, idx).getDate()}</span>`;
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  drag.lastY = e.clientY;
+  place();
+}
+function autoScroll() {
+  if (!drag) return;
+  const y = drag.lastY, topEdge = 140, bottomEdge = window.innerHeight - 140;
+  const v = y < topEdge ? -Math.min(14, (topEdge - y) / 5) : y > bottomEdge ? Math.min(14, (y - bottomEdge) / 5) : 0;
+  if (v) { window.scrollBy(0, v); place(); }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+function endDrag() {
+  const d = drag;
+  cancelAnimationFrame(d.raf);
+  d.rows.forEach(r => { r.style.transform = ''; r.classList.remove('fd-lifted'); });
+  d.list.classList.remove('fd-sorting');
+  document.removeEventListener('pointermove', onMove);
+  document.removeEventListener('pointerup', onDrop);
+  document.removeEventListener('pointercancel', onCancel);
+  drag = null;
+  swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
+  return d;
+}
+function onCancel(e) { if (drag && e.pointerId === drag.pid) { endDrag(); rerender(); } }
+function onDrop(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const d = endDrag();
+  const before = d.others.filter(o => d.geo.get(o).top < d.top).length;
+  if (d.k === before || !d.others.length) return rerender();
+  // Where that lands in the fortnight, counting with the moved nights taken out.
+  const len = d.b - d.a + 1, pos = r => { const f = d.base + d.rows.indexOf(r); return f > d.b ? f - len : f; };
+  const to = d.k < d.others.length ? pos(d.others[d.k]) : pos(d.others[d.others.length - 1]) + 1;
+  const first = F.slots()[d.a], rn = F.recipe(first.recipeId)?.name;
+  const name = !rn || first.kind === 'none' ? 'The empty night' : first.kind === 'left' ? `Leftover ${rn}` : rn;
+  const at = F.moveNights(d.a, d.b, to);
+  const s = F.slots()[at];
+  toast(`${name} moved to ${F.DAYS[s.day]} ${F.dayDate(s.week, s.day).getDate()}${len > 1 ? ', leftovers and all' : ''}`);
+}
+
+// While dragging, the finger moves the night, not the page; and a long press
+// shouldn't open the browser's link menu or end as a tap on the recipe.
+document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('.fd-days')) e.preventDefault(); });
+document.addEventListener('click', e => { if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); } }, true);

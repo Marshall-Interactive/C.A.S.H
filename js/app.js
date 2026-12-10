@@ -234,7 +234,7 @@ function route() {
 
 let lastRoute = '';
 function render() {
-  if (!S.getState()) return;
+  if (!S.getState() || Food.dragging()) return; // don't redraw under a finger mid-drag
   const { r, sub } = route();
   if (r !== lastRoute) V.replayPie(); // coming back to Home plays the pie again
   lastRoute = r;
