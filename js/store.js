@@ -143,9 +143,9 @@ function migrate(s) {
 export function load() {
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch { state = null; }
   if (state) {
-    const v = state.version;
+    const v = state.version, fv = state.settings?.foodSeed;
     migrate(state);
-    if (v !== state.version) localStorage.setItem(KEY, JSON.stringify(state));
+    if (v !== state.version || fv !== state.settings.foodSeed) localStorage.setItem(KEY, JSON.stringify(state));
   }
   return state;
 }

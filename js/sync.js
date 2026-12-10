@@ -12,6 +12,7 @@ const COLLS = ['categories', 'groups', 'transactions', 'bills', 'incomes', 'pots
 // Settings shared by the household; theme and "who uses this phone" stay per device.
 const SHARED = ['householdName', 'members', 'memberColors', 'currency', 'locale', 'monthStartDay', 'payAnchor', 'noSpendCats', 'foodStart'];
 const LS = 'cash.sync';
+const FOOD_SYNC = 2; // bump with the food starter-recipe version so every phone re-sends its food once
 
 let sb = null, channel = null, timer = null, busy = false, again = false;
 export const status = { state: 'off', message: '', email: '' };
@@ -150,7 +151,7 @@ export async function syncNow() {
   setStatus('syncing');
   try {
     await client();
-    if (!conf().foodSynced) await firstFoodSync();
+    if (conf().foodSynced !== FOOD_SYNC) await firstFoodSync();
     await push();
     await pull();
     saveConf({ lastSync: Date.now() });
@@ -185,7 +186,8 @@ export function changedRows(st, since) {
   return rows;
 }
 
-// The first sync after the Food tab arrives on a phone: send all of its food
+// The first sync after the Food tab arrives on a phone (or its starter recipes
+// change, see food/seed.js): send all of its food
 // records (the starter recipes are older than the last push, so a normal push
 // would skip them), and fetch any the older version of C.A.S.H skipped over.
 async function firstFoodSync() {
@@ -210,7 +212,7 @@ async function firstFoodSync() {
     if (data.length < 1000) break;
     from += 1000;
   }
-  saveConf({ foodSynced: true });
+  saveConf({ foodSynced: FOOD_SYNC });
   if (changed) S.save();
 }
 

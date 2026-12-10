@@ -15,6 +15,9 @@ const S = (t, ...u) => ({ t, u });
 
 export const SEED_START = '2026-12-14'; // a Monday
 export const SEED_TS = 1765000000000;   // older than any real edit, so edits always win
+// Bump when the starter recipes change for people who already have them (see seed.js).
+export const SEED_VERSION = 2;
+export const SEED_V2_TS = Date.UTC(2026, 11, 10, 3, 0); // when the san choy bow was swapped out
 
 export const SEED_RECIPES = [
   {
@@ -88,35 +91,41 @@ export const SEED_RECIPES = [
     notes: 'Your own recipe, at the 1.5kg end so there’s lunch tomorrow. Pack the lunch boxes before serving.',
   },
   {
-    id: 'sanchoy', name: 'Pork san choy bow with rice', emoji: '🥬',
-    time: 25, prep: 10, cook: 15, dinners: 1, lunches: 1, tags: ['Rice', 'Quick', 'Salad'],
+    id: 'porkbulgogi', name: 'Korean-style pork bulgogi rice bowls', emoji: '🍚',
+    time: 25, prep: 10, cook: 15, dinners: 1, lunches: 1, tags: ['Rice', 'Quick'],
     ingredients: [
       I(1, 'kg', 'pork mince', 'meat', 12.00),
       I(1, 'tbsp', 'vegetable oil', 'staples'),
-      I(3, 'cloves', 'garlic', 'veg', 0.60, 'crushed'),
+      I(1, '', 'brown onion', 'veg', 0.60, 'thinly sliced'),
+      I(4, 'cloves', 'garlic', 'veg', 0.80, 'crushed'),
       I(1, 'thumb', 'ginger', 'veg', 1.00, 'grated'),
       I(1, '', 'carrot', 'veg', 0.40, 'grated'),
-      I(225, 'g', 'tin water chestnuts', 'asian', 2.20, 'drained and chopped (optional, for crunch)'),
-      I(1, 'bunch', 'spring onions', 'veg', 2.50, 'sliced'),
-      I(3, 'tbsp', 'oyster sauce', 'staples'),
-      I(2, 'tbsp', 'hoisin sauce', 'staples', 0, '', 3.50),
-      I(1, 'tbsp', 'soy sauce', 'staples', 0, '', 3.00),
-      I(1, 'tsp', 'sesame oil', 'staples', 0, '', 4.00),
-      H('To serve'),
-      I(1, '', 'iceberg lettuce', 'veg', 3.00, 'leaves pulled off as cups'),
+      H('Sauce'),
+      I(0.33, 'cup', 'soy sauce', 'staples', 0, '', 3.00),
+      I(3, 'tbsp', 'brown sugar', 'staples'),
+      I(1, 'tbsp', 'sesame oil', 'staples', 0, '', 4.00),
+      H('Bowls'),
       I(600, 'g', 'jasmine rice', 'dry', 1.80, '3 cups'),
-      I(1, '', 'Lebanese cucumber', 'veg', 1.00, 'sliced'),
+      I(2, '', 'Lebanese cucumbers', 'veg', 2.00, 'thinly sliced'),
+      I(2, 'tbsp', 'rice vinegar', 'staples', 0, 'for a quick pickle', 3.00),
+      I(1, 'tsp', 'sugar', 'staples'),
+      I(1, 'bunch', 'spring onions', 'veg', 2.50, 'sliced'),
+      I(4, '', 'eggs', 'dairy', 2.40, 'fried (optional)'),
+      I(1, 'tbsp', 'sesame seeds', 'staples', 0, 'optional', 2.50),
+      I(null, '', 'gochujang or sriracha', 'staples', 0, 'for the adults (optional)', 5.00),
     ],
     steps: [
       S('Start the rice.', 'jasmine rice'),
-      S('Heat the oil in a wok or big frying pan over high heat and fry the garlic and ginger for 30 seconds.', 'vegetable oil', 'garlic', 'ginger'),
-      S('Add the pork and cook, breaking it up, for 6–8 minutes until browned and any liquid has gone.', 'pork mince'),
-      S('Stir in the carrot, water chestnuts and most of the spring onion for 2 minutes.', 'carrot', 'tin water chestnuts', '~most of the spring onions'),
-      S('Add the sauces and sesame oil, toss for 1 minute and take off the heat.', 'oyster sauce', 'hoisin sauce', 'soy sauce', 'sesame oil'),
-      S('Spoon the pork into lettuce cups or over rice, with cucumber and the rest of the spring onion on top.', 'iceberg lettuce', 'Lebanese cucumber'),
+      S('Quick-pickle the cucumber: toss it with the rice vinegar, sugar and a pinch of salt, then leave it in the fridge.', 'Lebanese cucumbers', 'rice vinegar', 'sugar'),
+      S('Mix the soy sauce, brown sugar and sesame oil in a jug.', 'soy sauce', 'brown sugar', 'sesame oil'),
+      S('Heat the oil in a wok or big frying pan over high heat and cook the onion for 2 minutes.', 'vegetable oil', 'brown onion'),
+      S('Add the pork and cook, breaking it up, for 6–8 minutes until browned and a little crispy.', 'pork mince'),
+      S('Add the garlic, ginger and carrot for 1 minute, then pour in the sauce and let it bubble for 2–3 minutes until sticky.', 'garlic', 'ginger', 'carrot'),
+      S('Fry the eggs, if you’re having them.', 'eggs'),
+      S('Build bowls: rice, pork, pickled cucumber, an egg, spring onions and sesame seeds. The adults add gochujang or sriracha.', 'spring onions', 'sesame seeds', 'gochujang or sriracha'),
     ],
-    kids: 'Serve the kids’ pork on rice rather than in lettuce. Leave the water chestnuts out of the 1-year-old’s (hard, a choking risk) or chop them very fine.',
-    notes: 'Lunch: pork and rice in a box with lettuce on the side so it stays crisp.',
+    kids: 'No chilli in the pot: the adults add their own. Cook the 1-year-old’s egg right through and chop it up, and go easy on the sauce for them, as soy is salty.',
+    notes: 'Swapped in for the san choy bow. Lunch: pork and rice in a box, with the cucumber in a little tub on the side.',
   },
   {
     id: 'steak', name: 'Steak and salad', emoji: '🥩',
@@ -496,6 +505,6 @@ export const SEED_RECIPES = [
 // Week 1 and week 2, Monday to Sunday. 'left' = leftovers of that recipe.
 const W = (week, list) => list.map(([kind, recipeId], day) => ({ id: `${week}-${day}`, week, day, kind, recipeId, actual: null }));
 export const SEED_PLAN = [
-  ...W(1, [['cook', 'meatballs'], ['left', 'meatballs'], ['cook', 'ginger'], ['cook', 'sanchoy'], ['cook', 'steak'], ['cook', 'lemongrass'], ['cook', 'pulledpork']]),
+  ...W(1, [['cook', 'meatballs'], ['left', 'meatballs'], ['cook', 'ginger'], ['cook', 'porkbulgogi'], ['cook', 'steak'], ['cook', 'lemongrass'], ['cook', 'pulledpork']]),
   ...W(2, [['left', 'pulledpork'], ['cook', 'jcurry'], ['cook', 'beefbroc'], ['cook', 'butterchicken'], ['left', 'butterchicken'], ['cook', 'kofta'], ['cook', 'burrito']]),
 ];
